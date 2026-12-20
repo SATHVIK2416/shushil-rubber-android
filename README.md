@@ -20,3 +20,8 @@ View your app in AI Studio: https://ai.studio/apps/27380f30-6b16-47d5-99dd-c933b
 5. Remove this line from the app's `build.gradle.kts` file: `signingConfig = signingConfigs.getByName("debugConfig")`
 6. Run the app on an emulator or physical device
 7. If you have already published your app in AI Studio, please [request upload key reset](https://support.google.com/googleplay/android-developer/answer/9842756#zippy=%2Crequest-an-upload-key-reset) in Google Play Console.
+
+
+## Firebase configuration before building
+
+Extract the project ZIP first. Download google-services.json from Firebase project settings for Android package com.aistudio.shushilrubber.kmpqvx and place it in app/ locally. Keep it out of Git and source ZIPs. For GitHub Actions, set GOOGLE_SERVICES_JSON to the full JSON file contents and refresh it whenever the configuration changes. Restrict the key to Firebase APIs in Google Cloud.

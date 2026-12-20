@@ -17,21 +17,6 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Extract project ZIP if needed
-        shell: bash
-        run: |
-          if [ ! -f app/build.gradle.kts ]; then
-            ZIP_FILE=$(find . -maxdepth 1 -name '*.zip' | head -n 1)
-            if [ -z "$ZIP_FILE" ]; then
-              echo "Project ZIP not found"
-              exit 1
-            fi
-            mkdir project
-            unzip -q "$ZIP_FILE" -d project
-            cp -a project/. .
-            rm -rf project "$ZIP_FILE"
-          fi
-
       - name: Restore Firebase Android configuration
         env:
           FIREBASE_CONFIG: ${{ secrets.GOOGLE_SERVICES_JSON }}
@@ -54,22 +39,24 @@ jobs:
 
       - name: Install Android SDK
         run: |
-          yes | sdkmanager --licenses
-          sdkmanager "platforms;android-36-ext1" "build-tools;36.0.0"
+          yes | sdkmanager --licenses > /dev/null || test "${PIPESTATUS[1]}" = 0
+          sdkmanager "platforms;android-36.1" "build-tools;36.0.0"
 
-      - name: Generate debug signing key
+      - name: Restore the registered Android signing key
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_DEBUG_KEYSTORE_BASE64 }}
         run: |
-          if [ ! -f debug.keystore ]; then
-            keytool -genkeypair -v \
-              -keystore debug.keystore \
-              -storepass android \
-              -alias androiddebugkey \
-              -keypass android \
-              -keyalg RSA \
-              -keysize 2048 \
-              -validity 10000 \
-              -dname "CN=Android Debug,O=Android,C=US"
+          if [ -z "$KEYSTORE" ]; then
+            echo "::error::Set ANDROID_DEBUG_KEYSTORE_BASE64 to the registered debug keystore before distributing an APK."
+            exit 1
           fi
+          umask 077
+          printf '%s' "$KEYSTORE" | base64 --decode > debug.keystore
+          keytool -exportcert -keystore debug.keystore -storepass android -alias androiddebugkey |
+            openssl x509 -inform der -noout -fingerprint -sha1
+
+      - name: Test inventory, planning and imports
+        run: gradle :app:testDebugUnitTest --tests com.example.StockMathTest --tests com.example.OperationsTest --tests com.example.ExampleUnitTest --no-daemon
 
       - name: Build APK
         run: gradle :app:assembleDebug --no-daemon
@@ -81,4 +68,3 @@ jobs:
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
-          

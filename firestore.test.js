@@ -124,7 +124,7 @@ describe('Shushil Rubber Firestore Security Rules', () => {
       firestore: {
         rules: fs.readFileSync('firestore.rules', 'utf8'),
         host: '127.0.0.1',
-        port: 8085,
+        port: 8787,
       },
     });
   });
@@ -135,6 +135,36 @@ describe('Shushil Rubber Firestore Security Rules', () => {
 
   after(async () => {
     await testEnv.cleanup();
+  });
+
+  it('limits employees to read-only floor data and supports revocation', async () => {
+    const workspace = uid => testEnv.authenticatedContext(uid).firestore().collection('users').doc(ALICE);
+    const owner = workspace(ALICE);
+    const viewer = workspace(BOB);
+    const membership = owner.collection('employees').doc(BOB);
+    const grant = {role: 'viewer'};
+    await assertFails(viewer.collection('employees').doc(BOB).set(grant));
+    await assertFails(membership.set({role: 'admin'}));
+    await assertFails(viewer.collection('plans').get());
+    await assertSucceeds(membership.set(grant));
+    const plan = {date: '2026-03-01', componentId: 'part1', quantity: 1000};
+    const key = '2026-03-01_part1';
+    await assertSucceeds(owner.collection('plans').doc(key).set(plan));
+    await assertFails(owner.collection('plans').doc(key).update({quantity: -1}));
+    await assertFails(viewer.collection('plans').doc(key).set(plan));
+    await assertFails(viewer.collection('components').doc('part1').set(validComponent()));
+    for (const path of ['components', 'plans', 'production_entries'])
+      await assertSucceeds(viewer.collection(path).get());
+    for (const path of ['employees', 'plastics', 'supplier_orders', 'suppliers'])
+      await assertFails(viewer.collection(path).get());
+    const image = {image: require('firebase/compat/app').default.firestore.Blob.fromUint8Array(new Uint8Array([1,2]))};
+    await assertSucceeds(owner.collection('drawings').doc('part1').set(image));
+    await assertFails(owner.collection('drawings').doc('part1').set({image: 'invalid'}));
+    await assertSucceeds(viewer.collection('drawings').doc('part1').get());
+    await assertFails(viewer.collection('drawings').doc('part1').set(image));
+    await assertSucceeds(membership.delete());
+    await assertFails(viewer.collection('drawings').doc('part1').get());
+    await assertFails(viewer.collection('production_entries').get());
   });
 
   it('denies unauthenticated access to all user collections and root documents', async () => {

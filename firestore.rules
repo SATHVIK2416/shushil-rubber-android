@@ -164,7 +164,38 @@ service cloud.firestore {
     }
 
     // Per-user private manufacturing collections
+    function canViewFloor(owner) {
+      return isOwner(owner) || (isSignedIn() &&
+        exists(/databases/$(database)/documents/users/$(owner)/employees/$(request.auth.uid)));
+    }
+
     match /users/{userId} {
+      match /employees/{employee} {
+        allow get: if isOwner(userId) || isOwner(employee);
+        allow list, delete: if isOwner(userId);
+        allow create, update: if isOwner(userId) && employee != userId && isValidId(employee)
+          && incoming().keys().hasOnly(['role']) && incoming().role == 'viewer';
+      }
+
+      match /plans/{plan} {
+        allow read: if canViewFloor(userId);
+        allow create, update: if isOwner(userId)
+          && incoming().keys().hasOnly(['date', 'quantity', 'componentId'])
+          && incoming().date is string && incoming().date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+          && isValidId(incoming().componentId)
+          && plan == incoming().date + '_' + incoming().componentId
+          && incoming().quantity is int && incoming().quantity > 0 && incoming().quantity <= 10000000;
+        allow delete: if isOwner(userId);
+      }
+
+      match /drawings/{part} {
+        allow get: if canViewFloor(userId) && isValidId(part);
+        allow create, update: if isOwner(userId) && isValidId(part)
+          && incoming().keys().hasOnly(['image'])
+          && incoming().image is bytes && incoming().image.size() > 0 && incoming().image.size() <= 900000;
+        allow delete: if isOwner(userId);
+      }
+
 
       match /plastics/{plasticId} {
         allow get: if isOwner(userId) && isValidId(plasticId);
@@ -195,8 +226,8 @@ service cloud.firestore {
       }
 
       match /components/{componentId} {
-        allow get: if isOwner(userId) && isValidId(componentId);
-        allow list: if isOwner(userId);
+        allow get: if canViewFloor(userId) && isValidId(componentId);
+        allow list: if canViewFloor(userId);
         allow create: if isOwner(userId)
           && isValidId(componentId)
           && isValidComponent(incoming())
@@ -222,8 +253,8 @@ service cloud.firestore {
       }
 
       match /production_entries/{entryId} {
-        allow get: if isOwner(userId) && isValidId(entryId);
-        allow list: if isOwner(userId);
+        allow get: if canViewFloor(userId) && isValidId(entryId);
+        allow list: if canViewFloor(userId);
         allow create: if isOwner(userId)
           && isValidId(entryId)
           && isValidProductionEntry(incoming())

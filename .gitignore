@@ -25,3 +25,5 @@ node_modules/
 *.keystore
 .aistudio/
 public/assets/aistudio/
+
+google-services.json

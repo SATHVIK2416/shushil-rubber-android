@@ -17,6 +17,15 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Restore Firebase Android configuration
+        env:
+          FIREBASE_CONFIG: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          : "${FIREBASE_CONFIG:?Set the GOOGLE_SERVICES_JSON repository secret}"
+          umask 077
+          printf '%s' "$FIREBASE_CONFIG" > app/google-services.json
+          jq -e '.client[].client_info.android_client_info.package_name == "com.aistudio.shushilrubber.kmpqvx"' app/google-services.json > /dev/null
+
       - name: Set up Java
         uses: actions/setup-java@v4
         with:

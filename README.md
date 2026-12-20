@@ -55,3 +55,8 @@ firebase emulators:exec --only firestore --project demo-no-project "npm test"
 Use an isolated test account and database. Confirm the 60/40 example changes both balances and creates one log. Remove one linked material and check that a failed deduction changes neither the log nor the remaining stock. Open a pending order on two devices and mark it received on both. Confirm the purchased total increases once. Open a material editor, post a receipt elsewhere and verify that saving the older editor cannot overwrite the receipt.
 
 [Original AI Studio project](https://ai.studio/apps/27380f30-6b16-47d5-99dd-c933befcde4c)
+
+
+## Firebase configuration before building
+
+Download google-services.json from Firebase project settings for Android package com.aistudio.shushilrubber.kmpqvx and place it in app/ locally. Keep it out of Git and source ZIPs. For GitHub Actions, set GOOGLE_SERVICES_JSON to the full JSON file contents and refresh it whenever the configuration changes. Restrict the key to Firebase APIs in Google Cloud.
